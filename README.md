@@ -30,6 +30,18 @@ uv run tv-mcp probe                        # reads (never presses) and writes pr
 Claude Code: `claude mcp add tv -- uv run --project /abs/path/to/this/repo tv-mcp serve`
 Claude Desktop: add the same command under `mcpServers` in its config.
 
+## Windows (PowerShell)
+
+```powershell
+winget install --id astral-sh.uv -e ; winget install --id Git.Git -e
+winget install --id Google.PlatformTools -e       # adb (or unzip Google's platform-tools and add to PATH)
+git clone -b claude/youthful-knuth-5dqmop https://github.com/Addy4336/Addy4336.git tv-mcp
+cd tv-mcp ; uv sync --extra voice ; uv run pytest -q
+```
+The repo pins Python 3.12 (`.python-version`) because PyAudio has no Windows wheel for 3.13 yet.
+When registering with Claude, pass an absolute config path, since Claude starts the server from another folder:
+`claude mcp add tv -- uv run --project "$PWD" tv-mcp serve --config "$PWD\config.yaml"`
+
 ## Tools
 
 | Tool | What it does |
