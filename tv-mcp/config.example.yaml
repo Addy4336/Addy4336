@@ -1,0 +1,43 @@
+# Copy to config.yaml and edit. Package names marked CHECK must be confirmed with `tv-mcp probe`.
+tv:
+  addr: "192.168.31.50:5555"   # your TV's IP (reserve it in the router) + adb port
+  adb_bin: adb
+
+volume:
+  max_percent: 60              # server-side ceiling, whatever the model asks for
+  max_step: 5
+
+library: library.yaml
+
+apps:
+  youtube:
+    package: com.google.android.youtube.tv
+    aliases: [youtube]
+  netflix:
+    package: com.netflix.ninja
+    aliases: [netflix]
+    profiles:
+      default: Aditya
+      refire_link: true        # re-send the title link after the profile is chosen
+      people:
+        Aditya: {aliases: [aditya mishra, adi], index: 0}
+        # Priya: {aliases: [], index: 1}
+  prime:
+    package: com.amazon.amazonvideo.livingroom   # CHECK
+    aliases: [prime video, amazon prime, prime]
+    profiles:
+      default: Aditya
+      refire_link: true
+      people:
+        Aditya: {aliases: [aditya mishra, adi], index: 0}
+  hotstar:
+    package: ""                                  # CHECK: see `tv-mcp probe` -> streaming_packages
+    aliases: [hotstar, jiohotstar, jio hotstar, disney hotstar]
+    profiles:
+      default: Aditya
+      refire_link: true
+      people:
+        Aditya: {aliases: [aditya mishra, adi], index: 0}
+  spotify:
+    package: com.spotify.tv.android
+    aliases: [spotify]

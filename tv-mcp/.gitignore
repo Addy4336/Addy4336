@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# personal config and device reports stay local
+config.yaml
+library.yaml
+probe-report.json

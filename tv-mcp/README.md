@@ -1,0 +1,85 @@
+# tv-mcp
+
+An MCP server that lets Claude (Claude Desktop / Claude Code, and later a voice agent) drive an
+Android TV / Google TV over ADB: power, volume, navigation, apps, YouTube search-and-play,
+screenshots, and getting past "Who's watching?" profile pickers to play a saved title.
+
+Everything here is free and local. Python 3.11+, [`uv`](https://docs.astral.sh/uv/), the `adb` binary.
+
+**Status:** built and tested against a simulated TV only (32 tests). It has not been run on a real TV yet.
+Several ADB commands are standard Android but unverified on a Sony Bravia, so run `tv-mcp probe` first.
+
+## Quick start
+
+```bash
+cd tv-mcp
+uv sync
+uv run pytest                              # 32 tests, no TV needed
+uv run tv-mcp serve --fake                 # try the server against a simulated TV
+```
+
+On the TV: Settings -> System -> About -> tap *Build* 7 times -> Developer options -> enable
+**Network debugging** (or Wireless debugging; the fixed port 5555 is easier). Reserve the TV's IP in your router.
+
+```bash
+adb connect <tv-ip>:5555                   # accept the prompt on the TV, tick "Always allow"
+cp config.example.yaml config.yaml         # set tv.addr, profile names
+cp library.example.yaml library.yaml
+uv run tv-mcp probe                        # reads (never presses) and writes probe-report.json
+```
+
+Claude Code: `claude mcp add tv -- uv run --project /abs/path/tv-mcp tv-mcp serve`
+Claude Desktop: add the same command under `mcpServers` in its config.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `tv_status` | power, foreground app, volume, playback |
+| `tv_power` | `on` / `off` (idempotent, never a toggle) |
+| `tv_volume` | set percent, up/down steps, mute; capped by `volume.max_percent` |
+| `tv_key` | up to 10 remote buttons from a fixed list |
+| `tv_media` | play/pause/next/previous/seek |
+| `tv_open_app` | open an app; passes the profile picker if one appears |
+| `tv_select_profile` | choose a profile on a "Who's watching?" screen |
+| `tv_play_title` | play a title from `library.yaml` as a given profile |
+| `tv_youtube_search` / `tv_youtube_play` | search and play via yt-dlp + deep link, no API key |
+| `tv_type_text`, `tv_ui_text`, `tv_screenshot`, `tv_inspect_app` | reading and typing helpers |
+
+There is deliberately no raw `adb shell` tool and no install/uninstall.
+
+## Profiles and exact episodes (Prime / Netflix / Hotstar)
+
+No streaming app offers an API for "select this profile" or "play this episode", and Google Assistant
+only gets as far as opening the app. So this project drives the real UI:
+
+1. **Deep link** straight to the title/episode (from `library.yaml`). Reliable once you have the link.
+2. **Profile picker**: read the names off the screen with `uiautomator`, press the D-pad the right
+   number of times, verify the picker is gone. If the app draws its UI without readable text, fall back to
+   the tile `index` you configured, and failing that return the visible names plus a screenshot so Claude can choose.
+3. **Unknown titles** are never guessed; `tv_play_title` says `not_in_library`, and Claude can navigate
+   the app with `tv_key` / `tv_screenshot` instead (slower, less reliable).
+
+Open questions only your TV can answer (`tv-mcp probe` and a few manual tries):
+- does each app's deep link survive the profile picker, or must it be re-sent (`refire_link`)?
+- can `uiautomator` read the profile names in Prime / Hotstar / Netflix, or is the UI custom-drawn?
+- what are the real Hotstar package name and each app's accepted link formats?
+
+## Network notes (Jio AirFiber)
+
+The router is not controlled by this project. The TV is just a client on its Wi-Fi, so the laptop and TV
+must be on the same network (guest networks and client isolation block ADB). AirFiber uses carrier NAT, so
+nothing here is reachable from outside your home; control is LAN-only. Reserve the TV's IP in the router if
+its admin page allows, otherwise re-run `adb connect` after the IP changes.
+
+## Security
+
+ADB over the network is a full shell on the TV for any approved key. Keep the TV on a trusted network,
+approve one laptop, and turn network debugging off when away. The server exposes narrow tools only.
+Titles and screenshots are untrusted input to the model.
+
+## Roadmap
+
+- real-TV verification and fixing what `probe` shows
+- Pipecat voice loop (push-to-talk, faster-whisper, Piper, local or Claude LLM) calling the same tools
+- speaker -> profile mapping, volume ducking while listening, Sony IP-control wake from standby if ADB can't

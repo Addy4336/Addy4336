@@ -1,0 +1,11 @@
+# Saved titles. `link` is whatever deep link the app accepts - get it from the phone app's
+# Share button, or learn the accepted formats from `tv-mcp probe` (apps -> deep_links).
+# Each episode has its own link, so save the ones you actually use.
+titles:
+  - name: Panchayat season 4 episode 1
+    app: prime
+    link: "https://app.primevideo.com/detail?gti=REPLACE_ME"
+    aliases: [panchayat s4e1, panchayat latest episode]
+  - name: Example Netflix title
+    app: netflix
+    link: "https://www.netflix.com/title/REPLACE_ME"
