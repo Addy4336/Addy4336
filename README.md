@@ -6,14 +6,14 @@ screenshots, and getting past "Who's watching?" profile pickers to play a saved 
 
 Everything here is free and local. Python 3.11+, [`uv`](https://docs.astral.sh/uv/), the `adb` binary.
 
-**Status:** built and tested against a simulated TV only (32 tests). It has not been run on a real TV yet.
+**Status:** built and tested against a simulated TV only (39 tests, no audio hardware). It has not been run on a real TV yet.
 Several ADB commands are standard Android but unverified on a Sony Bravia, so run `tv-mcp probe` first.
 
 ## Quick start
 
 ```bash
 uv sync
-uv run pytest                              # 32 tests, no TV needed
+uv run pytest                              # no TV needed
 uv run tv-mcp serve --fake                 # try the server against a simulated TV
 ```
 
@@ -77,8 +77,30 @@ ADB over the network is a full shell on the TV for any approved key. Keep the TV
 approve one laptop, and turn network debugging off when away. The server exposes narrow tools only.
 Titles and screenshots are untrusted input to the model.
 
+## Voice
+
+```bash
+brew install portaudio            # macOS; Debian/Ubuntu: apt install portaudio19-dev
+uv sync --extra voice
+ollama pull qwen2.5:7b-instruct   # free local LLM; any tool-calling model works
+uv run tv-mcp voice --dry-run     # downloads the Whisper + Kokoro models and checks the wiring
+uv run tv-mcp voice --person Aditya
+```
+
+Mic -> faster-whisper -> LLM -> Kokoro -> speaker, built on Pipecat. The LLM calls the **same tools** as Claude
+does, in-process, so the volume cap and allowlists apply. Default is **push-to-talk** (press Enter, speak), because
+the TV's own sound otherwise feeds back into the mic; use `--open-mic` only with a headset.
+
+- `--llm ollama:<model>` (free, local) or `--llm anthropic:<model>` (needs `ANTHROPIC_API_KEY`, paid per token).
+- `--person Aditya` tells the agent whose profile to use by default.
+- TTS is Kokoro (permissive licence). Pipecat's in-process Piper needs the GPL-3.0 `piper-tts` package, so it is
+  not used here.
+- Not verified yet: real microphone/speaker behaviour, latency with your LLM, and whether the push-to-talk gate
+  closes cleanly at the end of your sentence (it also closes after 15 s). Small local models call tools less
+  reliably than Claude; if yours misfires, try a larger model.
+
 ## Roadmap
 
 - real-TV verification and fixing what `probe` shows
-- Pipecat voice loop (push-to-talk, faster-whisper, Piper, local or Claude LLM) calling the same tools
+- tune the voice loop on real hardware (latency, wake word instead of push-to-talk)
 - speaker -> profile mapping, volume ducking while listening, Sony IP-control wake from standby if ADB can't

@@ -24,12 +24,38 @@ def _tv(args) -> tuple[Tv, config_mod.Config]:
     return Tv(SubprocessAdb(cfg.addr, cfg.adb_bin), cfg), cfg
 
 
+def _voice(server, args) -> None:
+    try:
+        from .voice.agent import VoiceOptions, build_task, run
+    except ImportError as e:
+        raise SystemExit(f"voice extras missing ({e}). Run: uv sync --extra voice  (and install PortAudio)")
+    opts = VoiceOptions(llm=args.llm, stt_model=args.stt_model, voice=args.voice,
+                        open_mic=args.open_mic, person=args.person)
+    if args.dry_run:
+        async def dry():
+            task, _ = await build_task(server, opts)
+            names = sorted(t.name for t in await server.list_tools())
+            print(f"pipeline built OK. llm={opts.llm} stt={opts.stt_model} voice={opts.voice} "
+                  f"mic={'open' if opts.open_mic else 'push-to-talk'}")
+            print("tools given to the LLM:", ", ".join(n for n in names if n != "tv_screenshot"))
+        asyncio.run(dry())
+        return
+    asyncio.run(run(server, opts))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="tv-mcp")
-    p.add_argument("command", nargs="?", default="serve", choices=["serve", "probe"])
+    p.add_argument("command", nargs="?", default="serve", choices=["serve", "probe", "voice"])
     p.add_argument("--config", default=None, help="path to config.yaml (or set TVMCP_CONFIG)")
     p.add_argument("--fake", action="store_true", help="use a simulated TV instead of adb")
     p.add_argument("--out", default="probe-report.json")
+    v = p.add_argument_group("voice")
+    v.add_argument("--llm", default="ollama:qwen2.5:7b-instruct", help="ollama:<model> or anthropic:<model>")
+    v.add_argument("--stt-model", default="small", help="faster-whisper size: tiny/base/small/medium")
+    v.add_argument("--voice", default="af_heart", help="Kokoro voice")
+    v.add_argument("--person", default=None, help="profile to use by default, e.g. Aditya")
+    v.add_argument("--open-mic", action="store_true", help="always listen (use a headset); default is push-to-talk")
+    v.add_argument("--dry-run", action="store_true", help="build the pipeline, print it, don't open the mic")
     args = p.parse_args(argv)
     tv, cfg = _tv(args)
 
@@ -45,7 +71,11 @@ def main(argv: list[str] | None = None) -> None:
         print(f"\nwritten to {args.out}", file=sys.stderr)
         return
 
-    build_server(tv, cfg, Library.load(cfg.library_path)).run()  # stdio
+    server = build_server(tv, cfg, Library.load(cfg.library_path))
+    if args.command == "voice":
+        _voice(server, args)
+        return
+    server.run()  # stdio
 
 
 if __name__ == "__main__":
